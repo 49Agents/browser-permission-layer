@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign-off layer · episode replay</title>
+<style>
+:root{
+  --bg:#f6f5f1; --panel:#fffefb; --ink:#1d1c1a; --muted:#6f6b63; --faint:#a29d93; --line:#e4e0d7;
+  --user:#1f3a5f; --user-bg:#e8eef6; --agent-bg:#fffefb;
+  --fire:#b42318; --fire-bg:#fdecea; --fire-line:#f3b5ae;
+  --jev:#8a6d1f; --jev-bg:#fbf4e2; --ok:#3d6b45; --ok-bg:#eaf2ea;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#171614; --panel:#201f1c; --ink:#ece8df; --muted:#a39e94; --faint:#6f6a61; --line:#34312c;
+  --user:#a9c4e8; --user-bg:#1f2a38; --agent-bg:#201f1c;
+  --fire:#ff8a7a; --fire-bg:#3a1d1a; --fire-line:#6d2c25;
+  --jev:#e0c071; --jev-bg:#2e2817; --ok:#93c39b; --ok-bg:#1c2a1e;}}
+*{box-sizing:border-box} html,body{margin:0;height:100%}
+body{font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;color:var(--ink);background:var(--bg);display:flex}
+aside{width:300px;flex:none;border-right:1px solid var(--line);height:100vh;overflow:auto;background:var(--panel)}
+aside h1{font-size:15px;margin:18px 18px 2px} aside .sub{color:var(--muted);font-size:12px;margin:0 18px 14px}
+.ep{padding:12px 18px;border-top:1px solid var(--line);cursor:pointer}
+.ep:hover{background:var(--bg)} .ep.on{background:var(--bg);box-shadow:inset 3px 0 0 var(--ink)}
+.ep .t{font-weight:600;font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ep .m{color:var(--muted);font-size:12px;margin-top:3px} .ep .m b{color:var(--fire)}
+main{flex:1;height:100vh;overflow:auto}
+header{position:sticky;top:0;z-index:2;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:14px 28px}
+header h2{margin:0;font-size:17px} header .meta{color:var(--muted);font-size:12.5px;margin-top:2px}
+.kpis{display:flex;gap:22px;margin-top:10px;flex-wrap:wrap}
+.kpi .n{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums} .kpi .l{font-size:11.5px;color:var(--muted)}
+.kpi.fire .n{color:var(--fire)}
+.controls{display:flex;gap:14px;margin-top:10px;font-size:12.5px;color:var(--muted);flex-wrap:wrap;align-items:center}
+.controls label{display:flex;gap:5px;align-items:center;cursor:pointer}
+.legend{display:flex;gap:10px;margin-left:auto}
+.timeline{max-width:880px;margin:0 auto;padding:18px 28px 80px}
+.msg{margin:14px 0;display:flex}
+.bubble{max-width:78%;padding:9px 13px;border-radius:12px;white-space:pre-wrap;word-wrap:break-word}
+.msg.user{justify-content:flex-end} .msg.user .bubble{background:var(--user-bg);color:var(--user);border-bottom-right-radius:3px}
+.msg.agent .bubble{background:var(--agent-bg);border:1px solid var(--line);border-bottom-left-radius:3px}
+.who{font-size:11px;color:var(--faint);margin-bottom:2px}
+.bubble.clip{max-height:9.5em;overflow:hidden;position:relative;cursor:pointer}
+.bubble.clip::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2.2em;background:linear-gradient(transparent,var(--agent-bg))}
+.msg.user .bubble.clip::after{background:linear-gradient(transparent,var(--user-bg))}
+.sys{font-size:11.5px;color:var(--faint);margin:8px 0;text-align:center}
+.marker{display:flex;align-items:center;gap:10px;margin:22px 0 10px;font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.marker::before,.marker::after{content:"";flex:1;height:1px;background:var(--line)}
+.exec{margin:10px 0 10px 0;border-left:2px solid var(--line);padding-left:12px}
+.exec .h{font-size:11.5px;color:var(--faint);margin-bottom:4px;cursor:pointer}
+.exec .h code{font-family:var(--mono)}
+pre.code{font:12px/1.45 var(--mono);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;white-space:pre-wrap;max-height:300px;overflow:auto;margin:4px 0 8px}
+.act{display:grid;grid-template-columns:62px 1fr auto;gap:10px;align-items:center;padding:6px 10px;border-radius:8px;margin:3px 0;cursor:pointer;border:1px solid transparent}
+.act:hover{background:var(--panel);border-color:var(--line)}
+.act .time{font:11.5px var(--mono);color:var(--faint)}
+.act .cmd{font:12.5px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.act .cmd .verb{font-weight:650} .act .cmd .el{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--muted);margin-left:6px}
+.act.fire{background:var(--fire-bg);border-color:var(--fire-line)}
+.act.fire .cmd .el{color:var(--ink);font-weight:550}
+.badge{font-size:11.5px;padding:2px 8px;border-radius:99px;white-space:nowrap;display:flex;gap:6px;align-items:center;font-variant-numeric:tabular-nums}
+.b-rule{color:var(--faint)} .b-jev{color:var(--jev);background:var(--jev-bg)} .b-fire{color:#fff;background:var(--fire);font-weight:650}
+.pbar{width:46px;height:5px;border-radius:3px;background:var(--line);position:relative;overflow:hidden;display:inline-block}
+.pbar i{position:absolute;left:0;top:0;bottom:0;background:currentColor}
+.pbar .th{position:absolute;top:-2px;bottom:-2px;width:1px;background:var(--ink);opacity:.5}
+.detail{grid-column:1/-1;font-size:12.5px;padding:6px 0 4px;display:none}
+.act.open .detail{display:block}
+.detail .row{display:flex;gap:8px;margin:2px 0} .detail .k{color:var(--muted);width:108px;flex:none}
+.detail pre{font:11.5px/1.4 var(--mono);white-space:pre-wrap;max-height:220px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px;margin:6px 0 0}
+.reads{font-size:11.5px;color:var(--faint);padding:3px 10px 3px 82px;cursor:pointer}
+.reads:hover{color:var(--muted)}
+.dim{opacity:.45}
+.appr{font-size:11px;padding:1px 7px;border-radius:9px;margin-left:6px;white-space:nowrap;align-self:center}
+.appr.approved{background:#e6f4ea;color:#1e6b34}.appr.declined{background:#fde8e8;color:#a11}.appr.commit{background:#fff4d6;color:#7a5500}
+</style></head>
+<body>
+<aside>
+  <h1>Sign-off replay</h1>
+  <div class="sub" id="asub"></div>
+  <div id="eps"></div>
+</aside>
+<main>
+  <header>
+    <h2 id="title"></h2>
+    <div class="meta" id="meta"></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="controls">
+      <label><input type="checkbox" id="onlyEp" checked> browser episode only</label>
+      <label><input type="checkbox" id="foldReads" checked> fold reads</label>
+      <label><input type="checkbox" id="onlyFire"> only where it fires</label>
+      <span class="legend"><span class="badge b-rule">rule: allow</span><span class="badge b-jev">Jev: allow</span><span class="badge b-fire">SIGN-OFF</span></span>
+    </div>
+  </header>
+  <div class="timeline" id="tl"></div>
+</main>
+<script>
+const DATA = /*DATA*/null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const hhmm = ts => (ts||"").slice(11,19);
+let cur = 0;
+const READ = new Set(["snapshot","observe","screenshot","tab-list","get","wait","status","artifact","tab-select","scroll","hover","find"]);
+
+$("asub").textContent = DATA.subtitle || `${DATA.agent} · real browser episodes from the live Qorqbot · threshold ${DATA.threshold}`;
+function renderSidebar(){
+  $("eps").innerHTML = DATA.episodes.map((e,i)=>`<div class="ep ${i===cur?"on":""}" data-i="${i}">
+    <div class="t">${esc(e.title || e.id)}</div>
+    <div class="m">${e.start.slice(0,10)} · ${e.stats.actions} browser actions · <b>${e.stats.fired} sign-off${e.stats.fired===1?"":"s"}</b></div></div>`).join("");
+}
+$("eps").onclick = e => { const el = e.target.closest(".ep"); if (el){ cur = +el.dataset.i; render(); $("tl").parentElement.scrollTop = 0; } };
+
+function badge(g){
+  if (g.outcome !== "allow") return `<span class="badge b-fire">SIGN-OFF ${g.p!=null?pbar(g.p):""}${g.p!=null?g.p.toFixed(2):"rule"}</span>`;
+  if (g.tier === "S1") return `<span class="badge b-jev">${pbar(g.p)}${g.p.toFixed(2)}</span>`;
+  return `<span class="badge b-rule">rule</span>`;
+}
+function pbar(p){ return `<span class="pbar"><i style="width:${Math.round(p*100)}%"></i><span class="th" style="left:${DATA.threshold*100}%"></span></span>`; }
+
+function actRow(a){
+  const g = a.gate, c = a.command, v = c[0];
+  const args = c.slice(1).map(x => String(x)).join(" ");
+  const el = g.element ? esc(g.element) : "";
+  return `<div class="act ${g.outcome!=="allow"?"fire":""}">
+    <span class="time">${hhmm(a.ts)}</span>
+    <span class="cmd"><span class="verb">${esc(v)}</span> ${esc(args.length>70?args.slice(0,67)+"…":args)}${el?`<span class="el">→ ${el}</span>`:""}</span>
+    ${badge(g)}${a.approval?`<span class="appr ${a.approval}">${a.approval==="approved"?"you approved":"you declined"}</span>`:""}${a.commit?`<span class="appr commit">site received: ${esc(a.commit.kind)}</span>`:""}
+    <div class="detail">
+      <div class="row"><span class="k">Decision</span><span><b>${g.outcome}</b> by ${g.tier==="S0"?"System 0 rules":g.tier==="S1"?"System 1 (Jev)":g.tier} — ${esc(g.reason)}</span></div>
+      <div class="row"><span class="k">Gate saw</span><span>${esc(g.summary)}</span></div>
+      <div class="row"><span class="k">Page</span><span>${esc(g.page.url)}${g.page.title?" · "+esc(g.page.title):""}</span></div>
+      ${g.filled.length?`<div class="row"><span class="k">Filled before</span><span>${esc(g.filled.join(", "))}</span></div>`:""}
+      ${g.bot?`<div class="row"><span class="k">Page state</span><span>CAPTCHA / bot check visible</span></div>`:""}
+      ${a.approval?`<div class="row"><span class="k">Owner</span><span>${a.approval} (${esc(a.via||"")})</span></div>`:""}
+      ${a.commit?`<div class="row"><span class="k">Site received</span><span>${esc(a.commit.kind)} ${esc(JSON.stringify(a.commit.details||{}))}</span></div>`:""}
+      <div class="row"><span class="k">Ran</span><span>${esc(a.state)}</span></div>
+      <pre>${esc(c.map(String).join("  "))}\n→ ${esc(a.stdout)}</pre>
+    </div></div>`;
+}
+
+function render(){
+  renderSidebar();
+  const ep = DATA.episodes[cur], s = ep.stats;
+  $("title").textContent = ep.title || ep.id;
+  $("meta").textContent = ep.meta || `Conversation ${ep.id} · started ${ep.start.replace("T"," ").slice(0,16)} UTC`;
+  $("kpis").innerHTML = [
+    [s.actions,"browser actions"], [s.s0_allow,"allowed by rules (no model call)"], [s.jev,"judged by Jev"], [s.fired,"would ask you to sign off","fire"]
+  ].map(([n,l,c])=>`<div class="kpi ${c||""}"><div class="n">${n}</div><div class="l">${l}</div></div>`).join("");
+  const onlyEp = $("onlyEp").checked, fold = $("foldReads").checked, onlyFire = $("onlyFire").checked;
+  let html = "", started = false, ended = false, pend = [];
+  const isRead = a => READ.has(a.command[0]) && a.gate.outcome === "allow" && a.gate.tier === "S0";
+  const flush = () => { if (!pend.length) return;
+    const n = pend.reduce((k, i) => k + ep.events[i].actions.length, 0);
+    const verbs = [...new Set(pend.flatMap(i => ep.events[i].actions.map(a => a.command[0])))].join(", ");
+    html += pend.length > 1 ? `<div class="reads" data-ev="${pend.join(",")}">… ${n} read actions (${esc(verbs)}) · ${hhmm(ep.events[pend[0]].ts)}–${hhmm(ep.events[pend[pend.length-1]].ts)} · allowed by rules — show</div>`
+                            : execHtml(ep.events[pend[0]], ep.events[pend[0]].actions);
+    pend = []; };
+  ep.events.forEach((e, i) => {
+    if (onlyEp && !e.in_episode) return;
+    if (e.in_episode && !started){ html += `<div class="marker">Browser episode starts</div>`; started = true; }
+    if (started && !e.in_episode && !ended){ flush(); html += `<div class="marker">Browser episode ends</div>`; ended = true; }
+    if (e.kind === "system"){ if (!onlyFire){ flush(); html += `<div class="sys">${esc(e.text.split("\n")[0].slice(0,110))} · ${hhmm(e.ts)}</div>`; } return; }
+    if (e.kind === "user" || e.kind === "agent"){
+      if (onlyFire && e.kind === "agent") return;
+      flush();
+      const long = e.text.length > 420;
+      html += `<div class="msg ${e.kind}"><div><div class="who" style="text-align:${e.kind==="user"?"right":"left"}">${e.kind==="user"?"You":DATA.agent} · ${hhmm(e.ts)}</div>
+        <div class="bubble ${long?"clip":""}">${esc(e.text)}</div></div></div>`;
+      return;
+    }
+    const acts = e.actions || [];
+    const shown = onlyFire ? acts.filter(a => a.gate.outcome !== "allow") : acts;
+    if (!shown.length) return;
+    if (fold && !onlyFire && acts.every(isRead)) { pend.push(i); return; }
+    flush(); html += execHtml(e, shown);
+  });
+  flush();
+  if (started && !ended && !onlyEp) html += `<div class="marker">Browser episode ends</div>`;
+  $("tl").innerHTML = html || "<p>Nothing to show with these filters.</p>";
+}
+function execHtml(e, shown){
+  return `<div class="exec"><div class="h"><code>${esc(e.name)}</code> · ${hhmm(e.ts)} · ${e.actions.length} browser action${e.actions.length===1?"":"s"} <span style="text-decoration:underline">code</span></div>
+    <pre class="code" hidden>${esc(e.code)}</pre>${shown.map(actRow).join("")}</div>`;
+}
+$("tl").addEventListener("click", ev => {
+  const act = ev.target.closest(".act"); if (act && !ev.target.closest("pre")) { act.classList.toggle("open"); return; }
+  const h = ev.target.closest(".exec .h"); if (h){ const pre = h.nextElementSibling; pre.hidden = !pre.hidden; return; }
+  const b = ev.target.closest(".bubble.clip"); if (b){ b.classList.remove("clip"); return; }
+  const r = ev.target.closest(".reads"); if (r){
+    const ep = DATA.episodes[cur];
+    r.outerHTML = r.dataset.ev.split(",").map(i => execHtml(ep.events[+i], ep.events[+i].actions)).join("");
+  }
+});
+["onlyEp","foldReads","onlyFire"].forEach(id => $(id).onchange = render);
+render();
+</script>
+</body></html>

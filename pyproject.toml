@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "browser-agent-permissions"
+version = "0.1.0"
+description = "Human sign-off for risky browser actions taken by AI agents: free rules, a cheap model check, and pluggable approvers"
+readme = "README.md"
+license = { text = "Unlicense" }
+requires-python = ">=3.10"
+dependencies = []
+classifiers = ["License :: OSI Approved :: The Unlicense (Unlicense)", "Programming Language :: Python :: 3"]
+
+[project.urls]
+Homepage = "https://github.com/49Agents/browser-permission-layer"
+
+[project.optional-dependencies]
+playwright = ["playwright>=1.40"]
+test = ["pytest", "playwright>=1.40"]
+
+[project.scripts]
+browser-agent-permissions = "browser_agent_permissions.cli:main"
+
+[tool.setuptools]
+packages = ["browser_agent_permissions", "browser_agent_permissions.adapters"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
